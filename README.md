@@ -13,6 +13,30 @@ that moved to a new CRM in two waves in 2025. A seeded script creates both syste
 anyone can rebuild every number here. This is a rebuild of the kind of work I do for a living,
 written from scratch for this repo.
 
+## At a glance
+
+| | |
+|---|---|
+| **Question** | How do you merge two CRMs mid-migration without losing or double counting anyone? |
+| **Output** | Merged accounts, contacts and memberships with one id convention, an audit of every source row, and a review queue |
+| **Method** | Ordered matching rules (stamped id, then name and country, then email), each applied only when exactly one candidate fits |
+| **Scale** | 1,200 legacy and 902 new organizations, 6,800 contact records and 11,700 membership records across both systems |
+| **Checks** | 44 dbt tests on keys, foreign keys and one-to-one matching, plus a reconciliation test that fails the build if any row goes missing |
+
+**Tools used**
+
+| Area | Tools |
+|---|---|
+| Transformation | dbt Core with the dbt-duckdb adapter, DuckDB |
+| SQL | window functions for survivorship, anti-joins, deterministic matching with uniqueness checks, id mapping |
+| dbt features | staging, intermediate and mart layers, a custom generic test, singular reconciliation tests |
+| Python | numpy, pandas and pyarrow for the synthetic exports of both systems |
+| Engineering | Git, GitHub Actions CI, Mermaid diagrams |
+
+**Where to look first:** `models/intermediate/int_account_matches.sql` for the matching rules,
+`models/intermediate/int_account_id_map.sql` for the id translation, and `models/marts/migration_audit.sql`
+for the reconciliation.
+
 ## The problems it solves
 
 Migrations rarely go cleanly. The generator plants each of these, and the project handles each one:
