@@ -8,10 +8,10 @@ The new CRM wins wherever a match exists. Legacy records that were never migrate
 Nothing is silently dropped: an audit model accounts for every source row, and a test fails the
 build if the counts don't reconcile.
 
-**[Open the dashboard](https://tunderockson.github.io/crm-migration-merge-dbt/)**: where every record went,
+**[Open the dashboard](https://tunderockson.github.io/crm-migration-merge/)**: where every record went,
 what's left to clean up, and what a person needs to settle.
 
-[![Migration audit dashboard](docs/dashboard.png)](https://tunderockson.github.io/crm-migration-merge-dbt/)
+[![Migration audit dashboard](docs/dashboard.png)](https://tunderockson.github.io/crm-migration-merge/)
 
 The data is synthetic. It describes Company A, a placeholder professional association that moved to a
 new CRM in two waves in 2025. Organizations and people carry placeholder names. A seeded script creates both systems' exports, so
@@ -146,8 +146,8 @@ python scripts/export_dashboard.py   # refreshes docs/data.json for the dashboar
 ## About
 
 Built by Tunde Rockson. I'm an analytics engineer working in dbt, SQL and PostgreSQL.
-Also see [membership-retention-dbt](https://github.com/TundeRockson/membership-retention-dbt) and
-[registration-pacing-dbt](https://github.com/TundeRockson/registration-pacing-dbt).
+Also see [membership-retention](https://github.com/TundeRockson/membership-retention) and
+[registration-pacing](https://github.com/TundeRockson/registration-pacing).
 [LinkedIn](https://www.linkedin.com/in/akintunderockson/) · [GitHub](https://github.com/TundeRockson)
 
 © 2026 Akintunde Rockson. All rights reserved. You're welcome to read and run this code; please ask before reusing it.
