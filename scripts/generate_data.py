@@ -1,6 +1,6 @@
-"""Generate a synthetic CRM migration for the Meridian Trade Council, a fictional association.
+"""Generate a synthetic CRM migration for Company A, a placeholder professional association.
 
-The council moved from an old CRM (legacy) to a new one in two waves in 2025. Both systems'
+Company A moved from an old CRM (legacy) to a new one in two waves in 2025. Both systems'
 exports are written here, with the problems real migrations leave behind:
 
 * inactive accounts and their people were never migrated
@@ -10,6 +10,9 @@ exports are written here, with the problems real migrations leave behind:
 * people who were never migrated signed up again in the new system with the same email
 * legacy records kept being edited for a while after cutover
 * old membership history stayed in legacy; only the current cycle was migrated
+* the usual gaps: missing countries, emails and job titles, and placeholder names typed in
+
+Organizations and people carry placeholder names (Organization 0001, Person 00001).
 
 Nothing here comes from a real organization.
 Run: python scripts/generate_data.py  (writes parquet files to data/raw/)
@@ -32,17 +35,11 @@ HOLDING_ACCOUNT = "ACC000000000000"
 OUT = Path(__file__).resolve().parents[1] / "data" / "raw"
 
 rng = np.random.default_rng(SEED)
-FIRST = ["Ada", "Ben", "Carla", "Dev", "Elena", "Femi", "Grace", "Hiro", "Ines", "Jamal", "Kofi",
-         "Lena", "Mateo", "Nadia", "Omar", "Priya", "Quinn", "Rosa", "Sami", "Tara", "Uche", "Vera"]
-LAST = ["Abara", "Brooks", "Castillo", "Dang", "Eriksen", "Fofana", "Gupta", "Hale", "Ibe", "Jensen",
-        "Kim", "Lopez", "Mensah", "Novak", "Okafor", "Patel", "Reyes", "Sato", "Tran", "Usman", "Wu"]
-WORDS = ["Harbor", "Summit", "Keystone", "Bluewater", "Granite", "Northline", "Cedar", "Ironwood",
-         "Lakeside", "Redfield", "Silverton", "Westbrook", "Crescent", "Pinecrest", "Riverbend", "Oakmont"]
-SUFFIXES = ["Engineering", "Partners", "Consulting", "Group", "Industries", "Labs", "Institute", "Works"]
 CITIES = [("Tampa", "United States"), ("Toronto", "Canada"), ("Leeds", "United Kingdom"),
           ("Lagos", "Nigeria"), ("Lyon", "France"), ("Pune", "India"), ("Osaka", "Japan")]
 
 _used_new_ids = set()
+_people = [0]
 
 
 def new_id(prefix):
@@ -76,12 +73,21 @@ def rand_date(start, end):
 
 
 def person():
-    first, last = rng.choice(FIRST), rng.choice(LAST)
-    return first, last
+    _people[0] += 1
+    # a few people were entered with a placeholder instead of a real name
+    if rng.random() < 0.015:
+        return "Unknown", "Unknown"
+    return "Person", f"{_people[0]:05d}"
+
+
+def org_name(number):
+    return f"Organization {number:04d}"
 
 
 def email_for(first, last, domain):
-    return f"{first}.{last}{int(rng.integers(1, 99))}@{domain}".lower()
+    if rng.random() < 0.02:
+        return None
+    return f"person{_people[0]:05d}.{int(rng.integers(1, 99))}@{domain}"
 
 
 def main():
@@ -93,11 +99,14 @@ def main():
                    billing_city=None, billing_country=None, legacy_id=None,
                    created_at=WAVES[0] - timedelta(days=1), last_modified_at=WAVES[0] - timedelta(days=1)))
 
+    typo_accounts, inactive_accounts = [], []
     for i in range(1200):
-        name = f"{rng.choice(WORDS)} {rng.choice(WORDS)} {rng.choice(SUFFIXES)}"
+        name = org_name(i + 1)
         city, country = CITIES[int(rng.integers(0, len(CITIES)))]
+        if rng.random() < 0.03:
+            city, country = None, None
         account_type = "academic" if rng.random() < 0.3 else "firm"
-        domain = name.split()[0].lower() + name.split()[1].lower() + ".example"
+        domain = f"org{i + 1:04d}.example"
         joined = rand_date(date(2008, 1, 1), date(2024, 6, 30))
         active = rng.random() < 0.62
         lid = guid()
@@ -125,11 +134,13 @@ def main():
             contact_active = rng.random() < 0.85
             contacts.append((cid, first, last, email_for(first, last, domain), contact_active))
             lc.append(dict(contactid=cid, parentcustomerid=lid, firstname=first, lastname=last,
-                           emailaddress1=contacts[-1][3], jobtitle=rng.choice(["Director", "Manager", "Analyst", "Professor", "Partner"]),
+                           emailaddress1=contacts[-1][3],
+                           jobtitle=None if rng.random() < 0.06 else rng.choice(["Director", "Manager", "Analyst", "Professor", "Partner"]),
                            statecode=0 if contact_active else 1, createdon=ts(rand_date(joined, date(2025, 2, 28))),
                            modifiedon=ts(rand_date(joined, date(2025, 2, 28)))))
 
         if not active:
+            inactive_accounts.append(len(la) - 1)
             # a few people at unmigrated accounts were migrated anyway, onto the holding account
             for cid, first, last, email, contact_active in contacts:
                 if rng.random() < 0.04:
@@ -141,6 +152,8 @@ def main():
         # migrate the account
         wave = WAVES[int(rng.integers(0, 2))]
         typo = rng.random() < 0.015
+        if typo:
+            typo_accounts.append(len(la) - 1)
         new_account = new_id("ACC")
         na.append(dict(id=new_account, name=name, account_type=account_type, billing_city=city,
                        billing_country=country, legacy_id=mistype(lid) if typo else lid,
@@ -158,7 +171,7 @@ def main():
 
         # renamed in the new CRM, and sometimes still edited in legacy after the move
         if rng.random() < 0.08:
-            na[-1]["name"] = name.replace("Group", "Collective").replace("Partners", "Advisory") + " Inc."
+            na[-1]["name"] = name + " Inc."
             na[-1]["last_modified_at"] = ts(rand_date(CUTOVER, AS_OF))
         if rng.random() < 0.1:
             la[-1]["modifiedon"] = ts(rand_date(wave.date() + timedelta(days=1), LEGACY_FROZEN))
@@ -167,9 +180,14 @@ def main():
         for cid, first, last, email, contact_active in contacts:
             if contact_active:
                 nc.append(dict(id=new_id("CON"), account_id=new_account, first_name=first, last_name=last,
-                               email=email.upper() if rng.random() < 0.05 else email, title=None,
+                               email=email.upper() if email and rng.random() < 0.05 else email, title=None,
                                legacy_id=cid, created_at=wave, last_modified_at=wave))
-            elif rng.random() < 0.25:
+                if rng.random() < 0.012:
+                    # entered again by hand under a personal email, so email matching can't catch it
+                    nc.append(dict(id=new_id("CON"), account_id=new_account, first_name=first, last_name=last,
+                                   email=f"{last}.{int(rng.integers(100, 999))}@personal.example", title=None,
+                                   legacy_id=None, created_at=ts(rand_date(CUTOVER, AS_OF)), last_modified_at=ts(AS_OF)))
+            elif email and rng.random() < 0.25:
                 # left out of the migration, then came back and signed up again with the same email
                 nc.append(dict(id=new_id("CON"), account_id=new_account, first_name=first, last_name=last,
                                email=" " + email + " ", title=None, legacy_id=None,
@@ -193,15 +211,22 @@ def main():
                                createdon=ts(rand_date(CUTOVER, LEGACY_FROZEN))))
 
     # organizations that joined after cutover live only in the new CRM
-    for _ in range(140):
-        name = f"{rng.choice(WORDS)} {rng.choice(WORDS)} {rng.choice(SUFFIXES)}"
+    # two different legacy organizations share a name and country, so one mistyped link
+    # can't be settled by name and has to go to a person
+    if typo_accounts and inactive_accounts:
+        twin, original = la[inactive_accounts[0]], la[typo_accounts[0]]
+        twin["name"], twin["address1_city"], twin["address1_country"] = (
+            original["name"], original["address1_city"], original["address1_country"])
+
+    for k in range(140):
+        name = org_name(1201 + k)
         city, country = CITIES[int(rng.integers(0, len(CITIES)))]
         created = rand_date(CUTOVER, AS_OF)
         account = new_id("ACC")
         account_type = "academic" if rng.random() < 0.3 else "firm"
         na.append(dict(id=account, name=name, account_type=account_type, billing_city=city, billing_country=country,
                        legacy_id=None, created_at=ts(created), last_modified_at=ts(created)))
-        domain = name.split()[0].lower() + name.split()[1].lower() + ".example"
+        domain = f"org{1201 + k:04d}.example"
         for _ in range(int(rng.integers(1, 4))):
             first, last = person()
             nc.append(dict(id=new_id("CON"), account_id=account, first_name=first, last_name=last,

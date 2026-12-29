@@ -8,8 +8,13 @@ The new CRM wins wherever a match exists. Legacy records that were never migrate
 Nothing is silently dropped: an audit model accounts for every source row, and a test fails the
 build if the counts don't reconcile.
 
-The data is synthetic. It describes the Meridian Trade Council, a made-up professional association
-that moved to a new CRM in two waves in 2025. A seeded script creates both systems' exports, so
+**[Open the dashboard](https://tunderockson.github.io/crm-migration-merge-dbt/)**: where every record went,
+what's left to clean up, and what a person needs to settle.
+
+[![Migration audit dashboard](docs/dashboard.png)](https://tunderockson.github.io/crm-migration-merge-dbt/)
+
+The data is synthetic. It describes Company A, a placeholder professional association that moved to a
+new CRM in two waves in 2025. Organizations and people carry placeholder names. A seeded script creates both systems' exports, so
 anyone can rebuild every number here. This is a rebuild of the kind of work I do for a living,
 written from scratch for this repo.
 
@@ -18,10 +23,10 @@ written from scratch for this repo.
 | | |
 |---|---|
 | **Question** | How do you merge two CRMs mid-migration without losing or double counting anyone? |
-| **Output** | Merged accounts, contacts and memberships with one id convention, an audit of every source row, and a review queue |
+| **Output** | Merged accounts, contacts and memberships with one id convention, an audit of every source row, a clean-up list, a review queue and a dashboard |
 | **Method** | Ordered matching rules (stamped id, then name and country, then email), each applied only when exactly one candidate fits |
-| **Scale** | 1,200 legacy and 902 new organizations, 6,800 contact records and 11,700 membership records across both systems |
-| **Checks** | 44 dbt tests on keys, foreign keys and one-to-one matching, plus a reconciliation test that fails the build if any row goes missing |
+| **Scale** | 1,200 legacy and 889 new organizations, 7,000 contact records and 11,700 membership records across both systems |
+| **Checks** | 46 dbt tests on keys, foreign keys and one-to-one matching, plus a reconciliation test that fails the build if any row goes missing |
 
 **Tools used**
 
@@ -30,12 +35,13 @@ written from scratch for this repo.
 | Transformation | dbt Core with the dbt-duckdb adapter, DuckDB |
 | SQL | window functions for survivorship, anti-joins, deterministic matching with uniqueness checks, id mapping |
 | dbt features | staging, intermediate and mart layers, a custom generic test, singular reconciliation tests |
-| Python | numpy, pandas and pyarrow for the synthetic exports of both systems |
+| Python | numpy, pandas and pyarrow for the synthetic exports of both systems; DuckDB for the dashboard export |
+| Dashboard | HTML, CSS and JavaScript with Vega-Lite charts, light and dark themes, served by GitHub Pages |
 | Engineering | Git, GitHub Actions CI, Mermaid diagrams |
 
 **Where to look first:** `models/intermediate/int_account_matches.sql` for the matching rules,
 `models/intermediate/int_account_id_map.sql` for the id translation, and `models/marts/migration_audit.sql`
-for the reconciliation.
+for the reconciliation, and `docs/index.html` for the dashboard.
 
 ## The problems it solves
 
@@ -51,6 +57,7 @@ Migrations rarely go cleanly. The generator plants each of these, and the projec
 | The same person entered twice in the new CRM | Collapsed by email within the organization |
 | Legacy records edited after they moved | The new CRM's value wins, and the record goes on a review list |
 | Old membership history stayed in legacy | Legacy cycles fill in history; a cycle that also exists in the new CRM is dropped |
+| Gaps and hand-entered duplicates | Flagged in `merged_data_quality` for clean-up, never merged automatically |
 
 When a rule can't decide safely, it doesn't guess. In this dataset two different legacy
 organizations share a name and country, so one mistyped link stays unmatched and lands in
@@ -76,6 +83,8 @@ flowchart LR
   con --> audit
   mem --> audit
   acc --> review[migration_review_queue]
+  acc --> dq[merged_data_quality]
+  con --> dq
 ```
 
 **int_account_survivors** collapses organizations the new CRM holds twice onto one survivor.
@@ -97,12 +106,19 @@ row says where it came from (`both`, `new_only` or `legacy_only`) and how it was
 
 | Entity | Legacy | New | Matched by id | Matched by fallback | Duplicates collapsed | Legacy overlaps dropped | Legacy kept | Merged |
 |---|---|---|---|---|---|---|---|---|
-| accounts | 1,200 | 902 | 736 | 12 | 13 | 0 | 452 | 1,341 |
-| contacts | 4,190 | 2,643 | 2,262 | 95 | 6 | 0 | 1,833 | 4,470 |
-| memberships | 9,542 | 2,165 | 749 | 0 | 0 | 39 | 8,754 | 10,919 |
+| accounts | 1,200 | 889 | 731 | 9 | 8 | 0 | 460 | 1,341 |
+| contacts | 4,298 | 2,722 | 2,316 | 106 | 3 | 0 | 1,876 | 4,595 |
+| memberships | 9,600 | 2,072 | 741 | 0 | 0 | 31 | 8,828 | 10,900 |
 
 **migration_review_queue** lists what a person should check: links the rules declined to guess
 on, and records edited in legacy after they had moved.
+
+**merged_data_quality** lists what's left to clean up in the merged records: organizations with no
+country, contacts or history, people with no email, job title or real name, and records that look
+entered twice (the same name and country, or the same person on an account under a different email).
+
+`scripts/export_dashboard.py` writes the audit, the review queue and the clean-up list to
+`docs/data.json`, and `docs/index.html` draws them. CI fails if the committed data is stale.
 
 ## Tests
 
@@ -122,12 +138,14 @@ pip install -r requirements.txt
 python scripts/generate_data.py      # writes data/raw/*.parquet
 export DBT_PROFILES_DIR=.
 dbt build
+python scripts/export_dashboard.py   # refreshes docs/data.json for the dashboard
 ```
 
 ## About
 
 Built by Tunde Rockson. I'm an analytics engineer working in dbt, SQL and PostgreSQL.
-Also see [membership-retention-dbt](https://github.com/TundeRockson/membership-retention-dbt).
+Also see [membership-retention-dbt](https://github.com/TundeRockson/membership-retention-dbt) and
+[registration-pacing-dbt](https://github.com/TundeRockson/registration-pacing-dbt).
 [LinkedIn](https://www.linkedin.com/in/akintunderockson/) · [GitHub](https://github.com/TundeRockson)
 
 © 2026 Akintunde Rockson. All rights reserved. You're welcome to read and run this code; please ask before reusing it.

@@ -27,3 +27,8 @@ jobs:
 
       - name: Build and test
         run: dbt build
+
+      - name: Check the dashboard data is current
+        run: |
+          python scripts/export_dashboard.py
+          git diff --exit-code docs/data.json

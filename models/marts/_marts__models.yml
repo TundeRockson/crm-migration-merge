@@ -43,3 +43,16 @@ models:
 
   - name: migration_review_queue
     description: Records the merge declined to guess on, or where a legacy edit after migration may have been lost.
+
+  - name: merged_data_quality
+    description: >
+      Gaps and likely duplicates left in the merged records: accounts with no country, contacts or history,
+      people with no email, job title or a real name, and records that look entered twice. Flagged, never collapsed.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['merged_record_id', 'issue']}
+    columns:
+      - name: entity
+        tests:
+          - accepted_values:
+              arguments: {values: ['account', 'contact']}

@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migration audit</title>
+<meta name="description" content="Where every record from two CRMs went in a migration merge, what is left to clean up, and what a person needs to settle. Synthetic data from the crm-migration-merge-dbt project.">
+<meta property="og:title" content="CRM migration audit dashboard">
+<meta property="og:description" content="Every source row accounted for, the gaps and likely duplicates left after the merge, and the review queue. Built with dbt on DuckDB.">
+<meta property="og:image" content="https://tunderockson.github.io/crm-migration-merge-dbt/dashboard.png">
+<meta property="og:url" content="https://tunderockson.github.io/crm-migration-merge-dbt/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-lite@5.21.0/build/vega-lite.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-embed@6.26.0/build/vega-embed.min.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f1f0ee; --card: #ffffff; --line: #dbd9d6; --text: #1f1f1e; --muted: #55565a;
+  --chrome: #262624; --select: #ecebe7; --link: #1c5cab;
+  --both: #2a78d6; --legacy: #8a8f98; --new: #3fbfad;
+  --issue: #eda100; --issue-text: #8a5300; --issue-bg: #fdf0d5;
+  --ok: #1baf7a; --ok-text: #0b6e4f; --ok-bg: #ddf3ea;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #1b1b1a; --card: #262624; --line: #3a3a38; --text: #ecebe7; --muted: #a9a8a4;
+    --chrome: #ecebe7; --select: #33332f; --link: #86b6ef; --both: #5a9be6; --legacy: #9aa0a8;
+    --issue-text: #f4c25a; --issue-bg: rgba(237, 161, 0, 0.2); --ok-text: #6fd3ab; --ok-bg: rgba(27, 175, 122, 0.2);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #1b1b1a; --card: #262624; --line: #3a3a38; --text: #ecebe7; --muted: #a9a8a4;
+  --chrome: #ecebe7; --select: #33332f; --link: #86b6ef; --both: #5a9be6; --legacy: #9aa0a8;
+  --issue-text: #f4c25a; --issue-bg: rgba(237, 161, 0, 0.2); --ok-text: #6fd3ab; --ok-bg: rgba(27, 175, 122, 0.2);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--link); }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 32px 40px; }
+.masthead { background: var(--card); border-bottom: 1px solid var(--line); }
+.masthead .wrap { display: flex; align-items: center; gap: 28px; padding-top: 0; padding-bottom: 0; min-height: 52px; flex-wrap: wrap; }
+.brand { font-weight: 600; font-size: 15px; white-space: nowrap; }
+nav { display: flex; gap: 2px; overflow-x: auto; }
+nav a { color: var(--muted); text-decoration: none; padding: 15px 12px 13px; border-bottom: 2px solid transparent; font-weight: 500; white-space: nowrap; }
+nav a:hover { color: var(--text); }
+nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--chrome); }
+.page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 26px 0 16px; }
+h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.2px; }
+.lede { color: var(--muted); margin: 0; max-width: 760px; }
+.stamp { color: var(--muted); font-size: 12px; }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s6 { grid-column: span 6; }
+.s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+h3 { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
+.sub { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+.kpi .label { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.kpi .value { font-size: 30px; font-weight: 600; letter-spacing: -0.5px; line-height: 1.15; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+.kpi .note { color: var(--muted); font-size: 12px; }
+.kpi.issue { cursor: pointer; }
+.kpi.issue:hover, .kpi.issue[aria-pressed="true"] { border-color: var(--issue); }
+.kpi.issue[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--issue); }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; }
+.badge svg { width: 13px; height: 13px; }
+.badge.ok { color: var(--ok-text); background: var(--ok-bg); }
+.badge.warn { color: var(--issue-text); background: var(--issue-bg); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.chart { width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+td.r, th.r { text-align: right; }
+tr.total td { font-weight: 600; border-bottom: 0; }
+.tbl-wrap { overflow-x: auto; }
+.scroll { max-height: 520px; overflow: auto; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+.progress { height: 10px; border-radius: 5px; background: var(--select); overflow: hidden; margin: 10px 0 6px; }
+.progress > div { height: 100%; background: var(--issue); border-radius: 5px; }
+.flow { display: grid; gap: 10px; }
+.flow-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 70px; gap: 12px; align-items: center; font-size: 13px; }
+.flow-bar { display: flex; height: 22px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.flow-bar span { display: block; height: 100%; min-width: 2px; }
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.controls label { color: var(--muted); font-size: 12px; }
+input[type="search"], select { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 10px; }
+.btn { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { background: var(--select); }
+.seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: none; color: var(--muted); padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--select); color: var(--text); font-weight: 600; }
+section[data-page] { display: none; }
+section[data-page].on { display: block; }
+.source { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.source::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
+#vg-tooltip-element { font-family: Inter, system-ui, sans-serif; }
+@media (max-width: 860px) {
+  .wrap { padding: 0 16px 32px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .s3 { grid-column: span 1; }
+  .s4, .s5, .s6, .s7, .s8, .s12 { grid-column: span 2; }
+  .flow-row { grid-template-columns: 80px minmax(0, 1fr) 54px; }
+  .masthead .wrap { gap: 4px; padding-top: 10px; }
+}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <div class="brand">Migration audit</div>
+    <nav aria-label="Pages">
+      <a href="#reconciliation" data-nav="reconciliation">Reconciliation</a>
+      <a href="#quality" data-nav="quality">Data quality</a>
+      <a href="#review" data-nav="review">Review queue</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div>
+      <h1 id="page-title"></h1>
+      <p class="lede" id="page-lede"></p>
+    </div>
+    <span class="stamp">Company A's legacy and new CRMs (placeholder names, synthetic data)</span>
+  </div>
+
+  <!-- reconciliation -->
+  <section data-page="reconciliation">
+    <div class="grid">
+      <div class="card kpi s3"><div class="label">Organizations after the merge</div><div class="value" id="k-accounts"></div><div class="note" id="k-accounts-note"></div></div>
+      <div class="card kpi s3"><div class="label">People after the merge</div><div class="value" id="k-contacts"></div><div class="note" id="k-contacts-note"></div></div>
+      <div class="card kpi s3"><div class="label">Membership cycles</div><div class="value" id="k-memberships"></div><div class="note" id="k-memberships-note"></div></div>
+      <div class="card kpi s3"><div class="label">Source rows accounted for</div><div class="value" id="k-reconciled"></div><div id="k-reconciled-note"></div></div>
+
+      <div class="card s12">
+        <h2>Where every merged record came from</h2>
+        <p class="sub">Matched records exist in both systems and the new CRM's values win. Legacy-only records were never migrated and are kept with a LEG- id. New-only records were created after cutover.</p>
+        <div class="legend"><span><i style="background:var(--both)"></i>In both systems</span><span><i style="background:var(--legacy)"></i>Legacy only</span><span><i style="background:var(--new)"></i>New CRM only</span></div>
+        <div class="flow" id="flow"></div>
+      </div>
+
+      <div class="card s7">
+        <h2>Where every source row went</h2>
+        <p class="sub">Each entity must reconcile: merged rows equal new rows, less duplicates collapsed, plus legacy rows kept. A test fails the build if they don't.</p>
+        <div class="tbl-wrap"><table id="t-audit"></table></div>
+      </div>
+      <div class="card s5">
+        <h2>How records were matched</h2>
+        <p class="sub">The stamped legacy id first. Only when that points nowhere: name and country for organizations, email for people, and only when exactly one candidate fits each way.</p>
+        <div class="chart" id="c-methods"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- data quality -->
+  <section data-page="quality">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Records">
+        <button data-active="true" aria-pressed="true">Active records</button>
+        <button data-active="false" aria-pressed="false">All records</button>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card kpi s6"><div class="label">Organizations with at least one issue</div><div class="value" id="k-acc-issues"></div><div class="progress"><div id="p-acc"></div></div><div class="note" id="k-acc-issues-note"></div></div>
+      <div class="card kpi s6"><div class="label">People with at least one issue</div><div class="value" id="k-con-issues"></div><div class="progress"><div id="p-con"></div></div><div class="note" id="k-con-issues-note"></div></div>
+    </div>
+    <h3>Organizations</h3>
+    <div class="grid" id="acc-tiles"></div>
+    <h3>People</h3>
+    <div class="grid" id="con-tiles"></div>
+    <div class="card" style="margin-top:14px">
+      <h2 id="issue-list-title">Records to clean up</h2>
+      <p class="sub">Select a tile above to filter. Possible duplicates are flagged, never merged automatically: a person decides.</p>
+      <div class="controls">
+        <input type="search" id="f-issue-search" placeholder="Search name or organization" aria-label="Search records">
+        <button class="btn" id="clear-issue">Show every issue</button>
+        <button class="btn" id="export-issues">Export CSV</button>
+      </div>
+      <div class="tbl-wrap scroll"><table id="t-issues"></table></div>
+    </div>
+  </section>
+
+  <!-- review queue -->
+  <section data-page="review">
+    <div class="grid">
+      <div class="card kpi s4"><div class="label">Records waiting on a person</div><div class="value" id="k-review"></div><div class="note">Cases the rules declined to guess on, or where a change may be lost</div></div>
+      <div class="card kpi s4"><div class="label">Links the rules wouldn't settle</div><div class="value" id="k-review-links"></div><div class="note">A mistyped legacy id where name and country match more than one record, or none</div></div>
+      <div class="card kpi s4"><div class="label">Edited in legacy after the move</div><div class="value" id="k-review-edits"></div><div class="note">The new CRM's value was kept; check nothing important was lost</div></div>
+      <div class="card s12">
+        <div class="controls">
+          <label for="f-reason">Reason</label>
+          <select id="f-reason"></select>
+          <input type="search" id="f-review-search" placeholder="Search organization" aria-label="Search organization">
+        </div>
+        <div class="tbl-wrap scroll"><table id="t-review"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Company A and every organization and person in it are placeholders; the data is synthetic. Built by Tunde Rockson with dbt on DuckDB. Every number comes from the marts in
+    <a href="https://github.com/TundeRockson/crm-migration-merge-dbt">crm-migration-merge-dbt</a>.
+  </footer>
+</main>
+
+<script>
+const n0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const SOURCES = { both: ["In both systems", "--both"], legacy_only: ["Legacy only", "--legacy"], new_only: ["New CRM only", "--new"] };
+const METHODS = { legacy_id: "Stamped legacy id", name_and_country: "Name and country", email: "Email" };
+const ISSUE_ORDER = { account: ["No country", "No contacts", "No membership history", "Possible duplicate (same name and country)"],
+                      contact: ["No email", "No job title", "Placeholder name", "Possible duplicate (same name on the account)"] };
+const PAGES = {
+  reconciliation: ["Reconciliation", "Where every organization, person and membership cycle from the legacy and new CRMs ended up, and proof none were lost or counted twice."],
+  quality: ["Data quality", "Gaps and likely duplicates left in the merged records, for the clean-up after the merge."],
+  review: ["Review queue", "The records the merge rules declined to decide on their own."]
+};
+const ok = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function vlConfig() {
+  return { background: null, font: "Inter, system-ui, sans-serif", view: { stroke: null },
+    axis: { labelColor: css("--muted"), titleColor: css("--muted"), labelFontSize: 11, titleFontSize: 11, titleFontWeight: 400,
+            domainColor: css("--line"), tickColor: css("--line"), gridColor: css("--line") } };
+}
+const embed = (el, spec) => vegaEmbed(el, { $schema: "https://vega.github.io/schema/vega-lite/v5.json", ...spec },
+  { actions: false, renderer: "svg", config: vlConfig() });
+
+let D, page = "reconciliation", activeOnly = true, issueFilter = null;
+
+fetch("data.json").then(r => r.json()).then(d => {
+  D = d;
+  wire(); route();
+});
+
+function wire() {
+  window.addEventListener("hashchange", route);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  document.querySelectorAll("[data-active]").forEach(b => b.addEventListener("click", () => {
+    activeOnly = b.dataset.active === "true";
+    document.querySelectorAll("[data-active]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    renderQuality();
+  }));
+  document.getElementById("f-issue-search").addEventListener("input", renderIssueList);
+  document.getElementById("clear-issue").addEventListener("click", () => { issueFilter = null; renderQuality(); });
+  document.getElementById("export-issues").addEventListener("click", exportIssues);
+  const reasons = [...new Set(D.review.map(r => r.reason))];
+  document.getElementById("f-reason").innerHTML = `<option value="">All reasons</option>` + reasons.map(r => `<option>${esc(r)}</option>`).join("");
+  ["f-reason", "f-review-search"].forEach(id => document.getElementById(id).addEventListener("input", renderReview));
+}
+
+function route() {
+  const h = location.hash.slice(1);
+  page = PAGES[h] ? h : "reconciliation";
+  document.querySelectorAll("[data-page]").forEach(s => s.classList.toggle("on", s.dataset.page === page));
+  document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  document.getElementById("page-title").textContent = PAGES[page][0];
+  document.getElementById("page-lede").textContent = PAGES[page][1];
+  render();
+}
+
+function render() {
+  if (page === "reconciliation") renderReconciliation();
+  if (page === "quality") renderQuality();
+  if (page === "review") renderReview();
+}
+
+/* reconciliation */
+function renderReconciliation() {
+  const a = Object.fromEntries(D.audit.map(r => [r.entity, r]));
+  const src = (entity, s) => D.sources.filter(x => x.entity === entity && x.record_source === s).reduce((t, x) => t + x.records, 0);
+  [["accounts", "k-accounts"], ["contacts", "k-contacts"], ["memberships", "k-memberships"]].forEach(([e, id]) => {
+    document.getElementById(id).textContent = n0.format(a[e].merged_records);
+    document.getElementById(id + "-note").textContent =
+      `from ${n0.format(a[e].legacy_records)} legacy and ${n0.format(a[e].new_records)} new rows`;
+  });
+  const all = D.audit.every(r => r.reconciles && r.legacy_fully_accounted);
+  document.getElementById("k-reconciled").textContent = all ? "100%" : "Check";
+  document.getElementById("k-reconciled-note").innerHTML = all
+    ? `<span class="badge ok">${ok}Every entity reconciles</span>`
+    : `<span class="badge warn">Counts don't reconcile</span>`;
+
+  const names = { accounts: "Organizations", contacts: "People", memberships: "Memberships" };
+  document.getElementById("flow").innerHTML = Object.keys(names).map(e => {
+    const parts = ["both", "legacy_only", "new_only"].map(s => [s, src(e, s)]);
+    const total = parts.reduce((t, p) => t + p[1], 0);
+    return `<div class="flow-row"><div>${names[e]}</div><div class="flow-bar" role="img" aria-label="${names[e]}: ${parts.map(p => `${SOURCES[p[0]][0]} ${p[1]}`).join(", ")}">${
+      parts.map(([s, c]) => `<span style="width:${c / total * 100}%;background:var(${SOURCES[s][1]})" title="${SOURCES[s][0]}: ${n0.format(c)} (${pct(c / total)})"></span>`).join("")
+    }</div><div class="r" style="text-align:right;font-weight:600">${n0.format(total)}</div></div>
+    <div class="flow-row" style="margin-top:-6px"><div></div><div class="muted" style="font-size:12px;color:var(--muted)">${
+      parts.map(([s, c]) => `${SOURCES[s][0]} ${n0.format(c)}`).join(" · ")}</div><div></div></div>`;
+  }).join("");
+
+  const rows = [
+    ["Rows in the legacy CRM", "legacy_records"], ["Rows in the new CRM", "new_records"],
+    ["Matched by stamped legacy id", "matched_by_legacy_id"], ["Matched by fallback rule", "matched_by_fallback"],
+    ["New CRM duplicates collapsed", "new_duplicates_collapsed"], ["Legacy rows dropped as overlaps", "legacy_overlaps_dropped"],
+    ["Legacy rows kept (never migrated)", "legacy_records_kept"], ["Created in the new CRM only", "new_only_records"],
+    ["Merged records", "merged_records"], ["Expected from the counts above", "expected_merged_records"]
+  ];
+  let html = `<thead><tr><th></th>${Object.values(names).map(n => `<th class="r">${n}</th>`).join("")}</tr></thead><tbody>`;
+  rows.forEach(([label, k], i) => {
+    html += `<tr${i >= 8 ? ' class="total"' : ""}><td>${label}</td>${Object.keys(names).map(e => `<td class="r">${n0.format(a[e][k])}</td>`).join("")}</tr>`;
+  });
+  html += `<tr><td>Reconciles</td>${Object.keys(names).map(e => `<td class="r">${a[e].reconciles && a[e].legacy_fully_accounted ? `<span class="badge ok">${ok}Yes</span>` : `<span class="badge warn">No</span>`}</td>`).join("")}</tr>`;
+  document.getElementById("t-audit").innerHTML = html + "</tbody>";
+
+  const m = D.sources.filter(x => x.record_source === "both" && x.entity !== "memberships")
+    .map(x => ({ ...x, entity_name: names[x.entity], method: METHODS[x.match_method] }));
+  embed("#c-methods", {
+    width: "container", height: 190, data: { values: m },
+    encoding: {
+      y: { field: "method", type: "nominal", sort: ["Stamped legacy id", "Name and country", "Email"], axis: { title: null } },
+      yOffset: { field: "entity_name", sort: ["Organizations", "People"] },
+      x: { field: "records", type: "quantitative", axis: { title: "Matched records", grid: true, tickCount: 4 } }
+    },
+    layer: [
+      { mark: { type: "bar", cornerRadiusEnd: 4, height: { band: 0.45 } },
+        encoding: { color: { field: "entity_name", type: "nominal", scale: { domain: ["Organizations", "People"], range: [css("--both"), css("--new")] },
+                             legend: { title: null, orient: "bottom", labelColor: css("--muted") } },
+                    tooltip: [{ field: "entity_name", title: "Entity" }, { field: "method", title: "Matched by" }, { field: "records", title: "Records", format: "," }] } },
+      { mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: css("--text") },
+        encoding: { text: { field: "records", type: "quantitative", format: "," } } }
+    ]
+  });
+}
+
+/* data quality */
+function scoped() { return D.issues.filter(i => !activeOnly || i.is_active); }
+
+function renderQuality() {
+  const issues = scoped();
+  const totals = Object.fromEntries(D.totals.map(t => [t.entity, activeOnly ? t.active_records : t.records]));
+  [["account", "acc", "organizations"], ["contact", "con", "people"]].forEach(([e, k, word]) => {
+    const flagged = new Set(issues.filter(i => i.entity === e).map(i => i.merged_record_id)).size;
+    document.getElementById(`k-${k}-issues`).textContent = n0.format(flagged);
+    document.getElementById(`p-${k}`).style.width = Math.max(flagged / totals[e] * 100, 0.5) + "%";
+    document.getElementById(`k-${k}-issues-note`).textContent =
+      `${pct(flagged / totals[e])} of ${n0.format(totals[e])} ${activeOnly ? "active " : ""}${word}; ${pct(1 - flagged / totals[e])} are clean`;
+    document.getElementById(`${k}-tiles`).innerHTML = ISSUE_ORDER[e].map(name => {
+      const c = issues.filter(i => i.entity === e && i.issue === name).length;
+      const on = issueFilter && issueFilter.entity === e && issueFilter.issue === name;
+      return `<button class="card kpi issue s3" style="text-align:left;font:inherit;color:inherit" data-entity="${e}" data-issue="${esc(name)}" aria-pressed="${on}">
+        <div class="label">${esc(name)}</div><div class="value">${n0.format(c)}</div><div class="note">${c ? pct(c / totals[e]) + " of " + word : "none left"}</div></button>`;
+    }).join("");
+  });
+  document.querySelectorAll(".kpi.issue").forEach(b => b.addEventListener("click", () => {
+    const f = { entity: b.dataset.entity, issue: b.dataset.issue };
+    issueFilter = issueFilter && issueFilter.entity === f.entity && issueFilter.issue === f.issue ? null : f;
+    renderQuality();
+  }));
+  renderIssueList();
+}
+
+function issueRows() {
+  const q = document.getElementById("f-issue-search").value.trim().toLowerCase();
+  return scoped().filter(i => (!issueFilter || (i.entity === issueFilter.entity && i.issue === issueFilter.issue))
+    && (!q || (i.record_name || "").toLowerCase().includes(q) || (i.account_name || "").toLowerCase().includes(q)));
+}
+
+function renderIssueList() {
+  const list = issueRows();
+  document.getElementById("issue-list-title").textContent = issueFilter
+    ? `${issueFilter.issue} (${n0.format(list.length)})` : `Records to clean up (${n0.format(list.length)} issues)`;
+  const shown = list.slice(0, 300);
+  let html = `<thead><tr><th>Record</th><th>Type</th><th>Organization</th><th>Issue</th><th>Came from</th><th>Merged id</th></tr></thead><tbody>`;
+  html += shown.map(i => `<tr><td>${esc(i.record_name)}</td><td>${i.entity === "account" ? "Organization" : "Person"}</td>
+    <td>${esc(i.account_name)}</td><td>${esc(i.issue)}</td>
+    <td><span class="source" style="--c:var(${SOURCES[i.record_source][1]})">${SOURCES[i.record_source][0]}</span></td>
+    <td class="mono">${esc(i.merged_record_id)}</td></tr>`).join("");
+  if (list.length > shown.length) html += `<tr><td colspan="6" style="color:var(--muted)">Showing the first 300; export the CSV for all ${n0.format(list.length)}.</td></tr>`;
+  if (!list.length) html += `<tr><td colspan="6" style="color:var(--muted)">Nothing to clean up here.</td></tr>`;
+  document.getElementById("t-issues").innerHTML = html + "</tbody>";
+}
+
+function exportIssues() {
+  const cols = ["merged_record_id", "entity", "record_name", "account_name", "issue", "record_source", "is_active"];
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [cols.join(",")].concat(issueRows().map(i => cols.map(c => q(i[c])).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  a.download = "migration-clean-up.csv"; a.click();
+}
+
+/* review queue */
+function renderReview() {
+  document.getElementById("k-review").textContent = n0.format(D.review.length);
+  document.getElementById("k-review-links").textContent = n0.format(D.review.filter(r => r.reason.startsWith("legacy link")).length);
+  document.getElementById("k-review-edits").textContent = n0.format(D.review.filter(r => r.reason.startsWith("edited")).length);
+  const reason = document.getElementById("f-reason").value;
+  const q = document.getElementById("f-review-search").value.trim().toLowerCase();
+  const list = D.review.filter(r => (!reason || r.reason === reason) && (!q || (r.account_name || "").toLowerCase().includes(q)))
+    .sort((x, y) => (x.reason.startsWith("legacy link") ? 0 : 1) - (y.reason.startsWith("legacy link") ? 0 : 1));
+  let html = `<thead><tr><th>Organization</th><th>Why it's here</th><th>Merged id</th><th>Legacy id on the record</th></tr></thead><tbody>`;
+  html += list.map(r => `<tr><td>${esc(r.account_name)}</td><td>${r.reason.startsWith("legacy link") ? `<span class="badge warn">Needs a decision</span> ` : ""}${esc(r.reason)}</td>
+    <td class="mono">${esc(r.merged_account_id)}</td><td class="mono">${esc(r.stamped_legacy_id)}</td></tr>`).join("");
+  if (!list.length) html += `<tr><td colspan="4" style="color:var(--muted)">No records match.</td></tr>`;
+  document.getElementById("t-review").innerHTML = html + "</tbody>";
+}
+</script>
+</body>
+</html>
