@@ -15,8 +15,10 @@ what's left to clean up, and what a person needs to settle.
 
 The data is synthetic. It describes Company A, a placeholder professional association that moved to a
 new CRM in two waves in 2025. Organizations and people carry placeholder names. A seeded script creates both systems' exports, so
-anyone can rebuild every number here. This is a rebuild of the kind of work I do for a living,
-written from scratch for this repo.
+anyone can rebuild every number here.
+
+This project is based on work I've done on the job, anonymized and rebuilt from scratch for this repo.
+No employer code, data or names are included.
 
 ## At a glance
 
