@@ -1,6 +1,5 @@
--- Pairs each legacy account with the new CRM account it became.
--- First by the legacy id stamped on the new record; then, for new records whose
--- legacy id points nowhere (mistyped), by name and country when exactly one candidate fits each way.
+-- Legacy account -> new account. Stamped legacy id first, then name + country
+-- for mistyped ids, only when exactly one candidate fits each way.
 -- Grain: one row per matched legacy account.
 
 with

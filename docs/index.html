@@ -11,9 +11,6 @@
 <meta property="og:url" content="https://tunderockson.github.io/crm-migration-merge/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.21.0/build/vega-lite.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.26.0/build/vega-embed.min.js"></script>
@@ -41,7 +38,7 @@
   --issue-text: #f4c25a; --issue-bg: rgba(237, 161, 0, 0.2); --ok-text: #6fd3ab; --ok-bg: rgba(27, 175, 122, 0.2);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color: var(--link); }
 .wrap { max-width: 1320px; margin: 0 auto; padding: 0 32px 40px; }
 .masthead { background: var(--card); border-bottom: 1px solid var(--line); }
@@ -102,7 +99,7 @@ section[data-page].on { display: block; }
 .source { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .source::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
 footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
-#vg-tooltip-element { font-family: Inter, system-ui, sans-serif; }
+#vg-tooltip-element { font-family: system-ui, sans-serif; }
 @media (max-width: 860px) {
   .wrap { padding: 0 16px 32px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -180,7 +177,7 @@ footer { margin-top: 20px; color: var(--muted); font-size: 12px; }
     <div class="grid" id="con-tiles"></div>
     <div class="card" style="margin-top:14px">
       <h2 id="issue-list-title">Records to clean up</h2>
-      <p class="sub">Select a tile above to filter. Possible duplicates are flagged, never merged automatically: a person decides.</p>
+      <p class="sub">Select a tile above to filter. Possible duplicates are flagged for a person to review rather than merged automatically.</p>
       <div class="controls">
         <input type="search" id="f-issue-search" placeholder="Search name or organization" aria-label="Search records">
         <button class="btn" id="clear-issue">Show every issue</button>
@@ -230,7 +227,7 @@ const PAGES = {
 const ok = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function vlConfig() {
-  return { background: null, font: "Inter, system-ui, sans-serif", view: { stroke: null },
+  return { background: null, font: "system-ui, sans-serif", view: { stroke: null },
     axis: { labelColor: css("--muted"), titleColor: css("--muted"), labelFontSize: 11, titleFontSize: 11, titleFontWeight: 400,
             domainColor: css("--line"), tickColor: css("--line"), gridColor: css("--line") } };
 }

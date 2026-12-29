@@ -1,6 +1,5 @@
--- Collapses accounts the new CRM holds twice (migrated in both waves) onto one survivor.
--- Survivor: the earliest record created for that legacy account.
--- Grain: one row per new CRM account, the holding account left out.
+-- Accounts migrated in both waves collapse onto the earliest record.
+-- Grain: one row per new CRM account, holding account excluded.
 
 with
 

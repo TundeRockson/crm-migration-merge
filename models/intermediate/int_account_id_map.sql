@@ -1,6 +1,5 @@
--- Translates any account id from either system into its merged account id,
--- so every foreign key can be pointed at the merged record.
--- Grain: one row per source system and source account id.
+-- Any account id from either system -> merged account id. All foreign keys go through this.
+-- Grain: one row per source system and account id.
 
 with
 

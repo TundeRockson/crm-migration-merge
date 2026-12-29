@@ -1,5 +1,4 @@
--- Gaps and likely duplicates left in the merged records, for the clean-up after the merge.
--- Possible duplicates are flagged, never collapsed: a person decides.
+-- Gaps and likely duplicates for clean-up. Duplicates are flagged, not collapsed.
 -- Grain: one row per merged record per issue.
 
 with

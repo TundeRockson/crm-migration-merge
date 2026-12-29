@@ -1,7 +1,5 @@
--- Every person once, on the right merged account.
--- People the new CRM parked on its holding account go back to their organization through legacy.
--- People entered twice in the new CRM on the same account collapse by email, keeping the
--- record linked to legacy, else the oldest.
+-- Contacts on the holding account go back to their org via legacy.
+-- Same-account duplicates collapse by email, keeping the legacy-linked record, else the oldest.
 -- Grain: one row per merged contact.
 
 with

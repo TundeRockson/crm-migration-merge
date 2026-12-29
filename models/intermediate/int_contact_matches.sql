@@ -1,7 +1,5 @@
--- Pairs each legacy contact with the new CRM contact they became.
--- First by the legacy id stamped on the new record; then by email for people who were
--- left out of the migration and signed up again, when the email is unique on both sides
--- and both records sit on the same merged account.
+-- Legacy contact -> new contact. Stamped legacy id first, then email for people who
+-- signed up again, when the email is unique on both sides and on the same merged account.
 -- Grain: one row per matched legacy contact.
 
 with

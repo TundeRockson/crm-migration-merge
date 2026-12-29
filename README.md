@@ -4,50 +4,35 @@ A dbt project that merges two CRMs during a migration into one clean set of tabl
 organization, person and membership cycle exactly once, with one id convention and every
 foreign key pointing at the right merged record.
 
-The new CRM wins wherever a match exists. Legacy records that were never migrated are kept.
-Nothing is silently dropped: an audit model accounts for every source row, and a test fails the
-build if the counts don't reconcile.
+The new CRM wins wherever a match exists, and legacy records that were never migrated are kept. An
+audit model accounts for every source row, and a test fails the build if the counts don't reconcile.
 
-**[Open the dashboard](https://tunderockson.github.io/crm-migration-merge/)**: where every record went,
-what's left to clean up, and what a person needs to settle.
+The [audit dashboard](https://tunderockson.github.io/crm-migration-merge/) shows where every record went,
+what's left to clean up, and the links a person still needs to settle.
 
 [![Migration audit dashboard](docs/dashboard.png)](https://tunderockson.github.io/crm-migration-merge/)
 
-The data is synthetic. It describes Company A, a placeholder professional association that moved to a
-new CRM in two waves in 2025. Organizations and people carry placeholder names. A seeded script creates both systems' exports, so
-anyone can rebuild every number here.
+The data is synthetic. Company A is a made-up professional association that moved to a new CRM in two
+waves in 2025, with 1,200 organizations in the old system, 889 in the new one, about 7,000 contact records
+and 11,700 membership records between them. A seeded script writes both systems' exports, so every number
+here can be rebuilt. 46 dbt tests cover keys, foreign keys and one-to-one matching, and a reconciliation
+test fails the build if a single source row goes missing.
 
-This project is based on work I've done on the job, anonymized and rebuilt from scratch for this repo.
-No employer code, data or names are included.
+The matching rules are in `models/intermediate/int_account_matches.sql`, the id translation in
+`int_account_id_map.sql` next to it, and the reconciliation in `models/marts/migration_audit.sql`.
 
-## At a glance
+What it uses:
 
-| | |
-|---|---|
-| **Question** | How do you merge two CRMs mid-migration without losing or double counting anyone? |
-| **Output** | Merged accounts, contacts and memberships with one id convention, an audit of every source row, a clean-up list, a review queue and a dashboard |
-| **Method** | Ordered matching rules (stamped id, then name and country, then email), each applied only when exactly one candidate fits |
-| **Scale** | 1,200 legacy and 889 new organizations, 7,000 contact records and 11,700 membership records across both systems |
-| **Checks** | 46 dbt tests on keys, foreign keys and one-to-one matching, plus a reconciliation test that fails the build if any row goes missing |
+* dbt Core on DuckDB, with staging, intermediate and mart layers, a custom generic test and singular
+  reconciliation tests
+* SQL window functions to pick a surviving record, anti-joins, id mapping, and matching rules that only
+  fire when exactly one candidate fits
+* Python (numpy, pandas, pyarrow) to generate both CRMs' exports
+* Vega-Lite for the dashboard on GitHub Pages, and GitHub Actions for CI
 
-**Tools used**
+## What goes wrong in this migration
 
-| Area | Tools |
-|---|---|
-| Transformation | dbt Core with the dbt-duckdb adapter, DuckDB |
-| SQL | window functions for survivorship, anti-joins, deterministic matching with uniqueness checks, id mapping |
-| dbt features | staging, intermediate and mart layers, a custom generic test, singular reconciliation tests |
-| Python | numpy, pandas and pyarrow for the synthetic exports of both systems; DuckDB for the dashboard export |
-| Dashboard | HTML, CSS and JavaScript with Vega-Lite charts, light and dark themes, served by GitHub Pages |
-| Engineering | Git, GitHub Actions CI, Mermaid diagrams |
-
-**Where to look first:** `models/intermediate/int_account_matches.sql` for the matching rules,
-`models/intermediate/int_account_id_map.sql` for the id translation, and `models/marts/migration_audit.sql`
-for the reconciliation, and `docs/index.html` for the dashboard.
-
-## The problems it solves
-
-Migrations rarely go cleanly. The generator plants each of these, and the project handles each one:
+I planted each of these in the synthetic exports:
 
 | Problem | How it's handled |
 |---|---|
@@ -61,8 +46,8 @@ Migrations rarely go cleanly. The generator plants each of these, and the projec
 | Old membership history stayed in legacy | Legacy cycles fill in history; a cycle that also exists in the new CRM is dropped |
 | Gaps and hand-entered duplicates | Flagged in `merged_data_quality` for clean-up, never merged automatically |
 
-When a rule can't decide safely, it doesn't guess. In this dataset two different legacy
-organizations share a name and country, so one mistyped link stays unmatched and lands in
+If a rule can't pick one record safely, it leaves the link alone. In this dataset two different legacy
+organizations share a name and country, so one mistyped link stays unmatched and goes to
 `migration_review_queue` for a person to settle.
 
 ## Models

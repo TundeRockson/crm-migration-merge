@@ -1,6 +1,4 @@
--- Every organization once, whichever system it lives in.
--- The new CRM wins wherever a match exists; legacy fills in only what the new CRM lacks.
--- Unmigrated legacy accounts are kept with a LEG- id.
+-- New CRM wins on a match, legacy fills gaps, unmigrated legacy kept as LEG- ids.
 -- Grain: one row per merged account.
 
 with

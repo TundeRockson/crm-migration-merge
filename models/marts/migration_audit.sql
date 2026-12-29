@@ -1,5 +1,4 @@
--- Where every source record went, per entity, and whether the merged count adds up.
--- merged_records should equal new records, less duplicates collapsed, plus legacy records kept.
+-- merged = new - duplicates collapsed + legacy kept, per entity.
 -- Grain: one row per entity.
 
 with

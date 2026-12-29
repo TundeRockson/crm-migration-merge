@@ -1,6 +1,5 @@
--- Every membership cycle once: history from legacy, the migrated cycle and everything after from the new CRM.
--- A legacy cycle is dropped when it was migrated, or when the new CRM already has a cycle
--- starting the same day for the same merged account.
+-- Legacy history plus the new CRM from migration on. A legacy cycle is dropped if it was
+-- migrated or the new CRM has one starting the same day for the same account.
 -- Grain: one row per merged membership cycle.
 
 with
