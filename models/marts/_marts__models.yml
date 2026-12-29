@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: merged_accounts
+    description: >
+      Every organization once. Ids follow one convention: the new CRM's id when the record exists
+      there, otherwise the legacy id prefixed LEG-. The new CRM wins wherever both systems have a value.
+    columns:
+      - name: merged_account_id
+        tests: [unique, not_null]
+      - name: record_source
+        tests:
+          - accepted_values:
+              arguments: {values: ['both', 'new_only', 'legacy_only']}
+
+  - name: merged_contacts
+    description: Every person once, on the merged account they belong to.
+    columns:
+      - name: merged_contact_id
+        tests: [unique, not_null]
+      - name: merged_account_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('merged_accounts'), field: merged_account_id}
+
+  - name: merged_memberships
+    description: Every membership cycle once, history from legacy and current cycles from the new CRM.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['merged_account_id', 'cycle_start_date']}
+    columns:
+      - name: merged_membership_id
+        tests: [unique, not_null]
+      - name: merged_account_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('merged_accounts'), field: merged_account_id}
+
+  - name: migration_audit
+    description: Where every source record went, per entity, and whether the merged counts reconcile.
+
+  - name: migration_review_queue
+    description: Records the merge declined to guess on, or where a legacy edit after migration may have been lost.

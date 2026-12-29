@@ -1,0 +1,24 @@
+name: crm_migration_merge
+version: "1.0.0"
+config-version: 2
+profile: crm_migration_merge
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # the new CRM became the system of record on this day
+  cutover_date: "2025-07-01"
+  # placeholder account the new CRM uses for people loaded before their organization
+  holding_account_id: "ACC000000000000"
+
+models:
+  crm_migration_merge:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table

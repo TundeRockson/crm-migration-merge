@@ -1,0 +1,109 @@
+# CRM migration merge in dbt
+
+A dbt project that merges two CRMs during a migration into one clean set of tables: every
+organization, person and membership cycle exactly once, with one id convention and every
+foreign key pointing at the right merged record.
+
+The new CRM wins wherever a match exists. Legacy records that were never migrated are kept.
+Nothing is silently dropped: an audit model accounts for every source row, and a test fails the
+build if the counts don't reconcile.
+
+The data is synthetic. It describes the Meridian Trade Council, a made-up professional association
+that moved to a new CRM in two waves in 2025. A seeded script creates both systems' exports, so
+anyone can rebuild every number here. This is a rebuild of the kind of work I do for a living,
+written from scratch for this repo.
+
+## The problems it solves
+
+Migrations rarely go cleanly. The generator plants each of these, and the project handles each one:
+
+| Problem | How it's handled |
+|---|---|
+| Inactive organizations and their people were never migrated | Kept from legacy with a `LEG-` id |
+| Some organizations were migrated twice | Collapsed onto the earliest record; the count is kept |
+| Some migrated records carry a mistyped legacy id | Matched on name and country, only when exactly one candidate fits both ways |
+| People migrated before their organization sit on a holding account | Moved back to their organization through their legacy record |
+| People left out of the migration signed up again with the same email | Matched by email within the same merged organization, only when unique |
+| The same person entered twice in the new CRM | Collapsed by email within the organization |
+| Legacy records edited after they moved | The new CRM's value wins, and the record goes on a review list |
+| Old membership history stayed in legacy | Legacy cycles fill in history; a cycle that also exists in the new CRM is dropped |
+
+When a rule can't decide safely, it doesn't guess. In this dataset two different legacy
+organizations share a name and country, so one mistyped link stays unmatched and lands in
+`migration_review_queue` for a person to settle.
+
+## Models
+
+```mermaid
+flowchart LR
+  la[(legacy CRM)] --> sl[stg_legacy__*]
+  na[(new CRM)] --> sn[stg_new__*]
+  sn --> surv[int_account_survivors]
+  sl --> am[int_account_matches]
+  surv --> am
+  am --> map[int_account_id_map]
+  surv --> map
+  map --> cm[int_contact_matches]
+  map --> acc[merged_accounts]
+  map --> con[merged_contacts]
+  cm --> con
+  map --> mem[merged_memberships]
+  acc --> audit[migration_audit]
+  con --> audit
+  mem --> audit
+  acc --> review[migration_review_queue]
+```
+
+**int_account_survivors** collapses organizations the new CRM holds twice onto one survivor.
+
+**int_account_matches** pairs each legacy organization with the new record it became: by the
+legacy id stamped on the new record first, then by name and country for links that point nowhere.
+
+**int_account_id_map** translates any account id from either system into its merged id. Every
+foreign key in the marts goes through it, so a contact or membership can never point at an id in
+the wrong convention.
+
+**int_contact_matches** pairs legacy people with new ones, by legacy id first, then by email.
+
+**merged_accounts**, **merged_contacts** and **merged_memberships** are the merged tables. Merged
+ids are the new CRM's id when the record exists there, else the legacy id prefixed `LEG-`. Each
+row says where it came from (`both`, `new_only` or `legacy_only`) and how it was matched.
+
+**migration_audit** shows where every source record went:
+
+| Entity | Legacy | New | Matched by id | Matched by fallback | Duplicates collapsed | Legacy overlaps dropped | Legacy kept | Merged |
+|---|---|---|---|---|---|---|---|---|
+| accounts | 1,200 | 902 | 736 | 12 | 13 | 0 | 452 | 1,341 |
+| contacts | 4,190 | 2,643 | 2,262 | 95 | 6 | 0 | 1,833 | 4,470 |
+| memberships | 9,542 | 2,165 | 749 | 0 | 0 | 39 | 8,754 | 10,919 |
+
+**migration_review_queue** lists what a person should check: links the rules declined to guess
+on, and records edited in legacy after they had moved.
+
+## Tests
+
+* every merged id is unique, and every foreign key resolves to a merged account
+* no source record feeds two merged records, in either system
+* no person is left on the migration holding account
+* no organization has two membership cycles starting the same day
+* every entity reconciles: merged rows equal new rows, less duplicates collapsed, plus legacy rows kept,
+  and every legacy row is matched, kept or dropped as an overlap
+
+## Run it
+
+Needs Python 3.10 or later. Everything runs locally on DuckDB, with no warehouse or credentials.
+
+```bash
+pip install -r requirements.txt
+python scripts/generate_data.py      # writes data/raw/*.parquet
+export DBT_PROFILES_DIR=.
+dbt build
+```
+
+## About
+
+Built by Tunde Rockson. I'm an analytics engineer working in dbt, SQL and PostgreSQL.
+Also see [membership-retention-dbt](https://github.com/TundeRockson/membership-retention-dbt).
+[LinkedIn](https://www.linkedin.com/in/akintunderockson/) · [GitHub](https://github.com/TundeRockson)
+
+© 2026 Akintunde Rockson. All rights reserved. You're welcome to read and run this code; please ask before reusing it.

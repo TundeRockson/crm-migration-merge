@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: legacy
+    description: Exports from the old CRM, frozen on 2025-09-30 (synthetic).
+    meta:
+      external_location: "data/raw/legacy_{name}.parquet"
+    tables:
+      - name: accounts
+      - name: contacts
+      - name: memberships
+
+  - name: new
+    description: Exports from the new CRM, the system of record since 2025-07-01 (synthetic).
+    meta:
+      external_location: "data/raw/new_{name}.parquet"
+    tables:
+      - name: accounts
+      - name: contacts
+      - name: memberships

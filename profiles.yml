@@ -1,0 +1,7 @@
+crm_migration_merge:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: crm_migration_merge.duckdb
+      threads: 4

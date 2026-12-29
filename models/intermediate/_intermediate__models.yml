@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: int_account_survivors
+    description: Each new CRM account and the record it collapses onto when the same legacy account was migrated twice.
+    columns:
+      - name: new_account_id
+        tests: [unique, not_null]
+  - name: int_account_matches
+    description: Legacy accounts paired with the new CRM account they became, by legacy id or by name and country.
+    columns:
+      - name: legacy_account_id
+        tests: [unique, not_null]
+      - name: new_account_id
+        tests: [unique, not_null]
+  - name: int_account_id_map
+    description: Any account id from either system translated to its merged account id.
+    tests:
+      - unique_combination:
+          arguments: {columns: ['source_system', 'source_account_id']}
+    columns:
+      - name: merged_account_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('merged_accounts'), field: merged_account_id}
+  - name: int_contact_matches
+    description: Legacy contacts paired with the new CRM contact they became, by legacy id or by email.
+    columns:
+      - name: legacy_contact_id
+        tests: [unique, not_null]
+      - name: new_contact_id
+        tests: [unique, not_null]
