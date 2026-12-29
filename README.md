@@ -130,7 +130,7 @@ python scripts/export_dashboard.py   # refreshes docs/data.json for the dashboar
 
 ## About
 
-Built by Tunde Rockson. I'm an analytics engineer working in dbt, SQL and PostgreSQL.
+Built by Tunde Rockson. I'm a data analyst/analytics engineer working in dbt, SQL and PostgreSQL.
 Also see [membership-retention](https://github.com/TundeRockson/membership-retention) and
 [registration-pacing](https://github.com/TundeRockson/registration-pacing).
 [LinkedIn](https://www.linkedin.com/in/akintunderockson/) · [GitHub](https://github.com/TundeRockson)
