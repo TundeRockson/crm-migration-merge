@@ -10,6 +10,10 @@ audit model accounts for every source row, and a test fails the build if the cou
 The [audit dashboard](https://tunderockson.github.io/crm-migration-merge/) shows where every record went,
 what's left to clean up, and the links a person still needs to settle.
 
+This is a rebuild on synthetic data of a pattern I used on a real Dynamics 365 to Salesforce
+migration. The [case study](https://tunderockson.github.io/crm-migration/) covers how that
+migration was loaded and merged, and what I'd do differently.
+
 [![Migration audit dashboard](docs/dashboard.png)](https://tunderockson.github.io/crm-migration-merge/)
 
 The data is synthetic. Company A is a made-up professional association that moved to a new CRM in two
